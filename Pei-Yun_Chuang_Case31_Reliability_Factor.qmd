@@ -1,0 +1,127 @@
+---
+title: "Case 31 | Reliability and Factor Analysis"
+author: "Pei-Yun Chuang"
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  echo: true
+---
+
+# Purpose and method
+
+This report evaluates convergent validity, discriminant validity and internal consistency of two candidate scales in the Employees Federal Credit Union survey. It does not test the substantive research questions. All eight items are positively keyed on a 1–5 agreement scale. Complete cases are used within each analysis; Pearson correlations treat ratings as approximately interval. Maximum-likelihood exploratory factor analysis is used, with no rotation for single-factor solutions and varimax for the combined two-factor solution. Eigenvalues and scree plots guide factor retention; the two-factor combined solution explicitly tests the proposed structure. Loadings of about .40 and alpha of .70 are working guidelines, not absolute rules.
+
+```{r}
+#| include: false
+library(haven)
+library(knitr)
+d <- as.data.frame(read_sav("Case 31 Data_efcu_4 (1).sav"))
+names(d) <- toupper(names(d))
+emp <- paste0("Q", 3:6); ops <- paste0("Q", 31:34)
+items <- function(v) na.omit(as.data.frame(lapply(d[v], as.numeric)))
+alpha <- function(x) { k <- ncol(x); k/(k-1)*(1-sum(sapply(x,var))/var(rowSums(x))) }
+diagnostics <- function(x) {
+ R <- cor(x); P <- -cov2cor(solve(R)); diag(P) <- 0
+ A <- R-diag(ncol(R)); p <- ncol(R); n <- nrow(x)
+ b <- -(n-1-(2*p+5)/6)*as.numeric(determinant(R,logarithm=TRUE)$modulus)
+ df <- p*(p-1)/2
+ data.frame(N=n,KMO=sum(A^2)/(sum(A^2)+sum(P^2)),Bartlett=b,df=df,p=pchisq(b,df,lower.tail=FALSE))
+}
+loadings_table <- function(f) {
+ L <- unclass(f$loadings); data.frame(L,Communality=1-f$uniquenesses,Uniqueness=f$uniquenesses,check.names=FALSE)
+}
+reliability <- function(x) data.frame(Item=names(x),Corrected_item_total=sapply(names(x),function(v) cor(x[[v]],rowSums(x[setdiff(names(x),v)]))),Alpha_if_deleted=sapply(names(x),function(v) alpha(x[setdiff(names(x),v)])))
+
+```
+
+# R3 — Employee proficiency
+
+```{r}
+e <- items(emp)
+kable(cor(e),digits=3)
+kable(diagnostics(e),digits=3)
+kable(data.frame(Eigenvalue=eigen(cor(e))$values),digits=3)
+plot(eigen(cor(e))$values,type="b",xlab="Factor number",ylab="Eigenvalue",main="Scree plot: R3"); abline(h=1,lty=2)
+```
+
+```{r}
+set.seed(31)
+f_e <- factanal(e,factors=1,rotation="none",control=list(nstart=20))
+kable(loadings_table(f_e),digits=3)
+```
+
+The first eigenvalue is 2.88; only one exceeds 1. All four loadings are substantial and communalities range from 0.53 to 0.86, supporting convergent validity for employee proficiency.
+
+# R6 — Operational effectiveness
+
+```{r}
+o <- items(ops)
+kable(cor(o),digits=3)
+kable(diagnostics(o),digits=3)
+kable(data.frame(Eigenvalue=eigen(cor(o))$values),digits=3)
+plot(eigen(cor(o))$values,type="b",xlab="Factor number",ylab="Eigenvalue",main="Scree plot: R6"); abline(h=1,lty=2)
+```
+
+```{r}
+set.seed(31)
+f_o <- factanal(o,factors=1,rotation="none",control=list(nstart=20))
+kable(loadings_table(f_o),digits=3)
+```
+
+The first eigenvalue is 1.58. The one-factor solution has uneven loadings and communalities (0.05–1.00); several items are weakly represented. A uniqueness near the lower bound signals an unstable solution. The items do not provide convincing convergent validity as one operational scale.
+
+# Combined analysis — Discriminant validity
+
+```{r}
+a <- items(c(emp,ops))
+kable(cor(a),digits=3)
+kable(diagnostics(a),digits=3)
+kable(data.frame(Eigenvalue=eigen(cor(a))$values),digits=3)
+plot(eigen(cor(a))$values,type="b",xlab="Factor number",ylab="Eigenvalue",main="Scree plot: Combined analysis"); abline(h=1,lty=2)
+```
+
+```{r}
+set.seed(31)
+f_a <- factanal(a,factors=2,rotation="varimax",control=list(nstart=20))
+kable(loadings_table(f_a),digits=3)
+```
+
+The employee items cluster on a common factor, whereas the operational items are less coherent. Inspect the absolute loadings and cross-loadings rather than factor signs or numbering, which are arbitrary. The proposed two-construct structure is only partially supported; the operational items do not establish a clean second construct. Varimax assumes orthogonal factors and is used here as an exploratory diagnostic, not definitive proof of discriminant validity.
+
+# Internal consistency
+
+## Employee proficiency
+
+```{r}
+alpha(e)
+kable(reliability(e),digits=3)
+```
+
+Alpha = 0.866. This indicates good internal consistency; retaining all four items is reasonable.
+
+## Operational effectiveness
+
+```{r}
+alpha(o)
+kable(reliability(o),digits=3)
+```
+
+Alpha = 0.472. This indicates poor internal consistency; do not combine these items into a single score merely because they share a topic.
+
+# Implications for subsequent analysis
+
+For R3, create Att_Employee as the arithmetic mean of Q3–Q6 for complete cases. The score remains on the original 1–5 scale and can be used in the later one-sample and independent-samples tests. For R6, retain Q31–Q34 separately to preserve distinct operational dimensions. Do not include Q30 or the categorical operational items in these scale analyses. These findings are sample-specific; a larger sample and confirmatory analysis would strengthen validity evidence.
+
+```{r}
+d$Att_Employee <- rowMeans(d[emp])
+summary(d$Att_Employee)
+```
+
+# Appendix
+
+- Data: Case 31 Data_efcu_4 (1).sav
+- Assignment: IC – Case 31 – Reliability & factor analysis for R3 & R6
+- [GitHub Repository](https://github.com/candicechuang/Case31-Reliability-Factor)
+- [GitHub Pages](https://candicechuang.github.io/Case31-Reliability-Factor/Pei-Yun_Chuang_Case31_Reliability_Factor.html)
